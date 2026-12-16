@@ -38,6 +38,7 @@ td button{padding:3px 8px;margin-right:4px}
 .logo{display:block;height:64px;width:auto;max-width:100%;background:#fff;padding:6px;border-radius:6px;margin-bottom:8px;justify-self:start}
 th,td{white-space:normal;padding:8px 6px}td:nth-child(2),td:nth-child(4),td:nth-child(5),td:last-child,.st{white-space:nowrap}td button{margin-right:2px}
 @media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+.em{font-size:.8rem;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -54,6 +55,7 @@ th,td{white-space:normal;padding:8px 6px}td:nth-child(2),td:nth-child(4),td:nth-
 <form id="f" hidden>
 <label>Client name<input name="name" required></label>
 <label>Phone number<input name="phone" type="tel"></label>
+<label>Client email<input name="clientEmail" type="email"></label>
 <label>Project<input name="project" required></label>
 <label>Date<input name="date" type="date"></label>
 <label>Total amount<input name="amount" type="number" min="0" step="any"></label>
@@ -89,10 +91,11 @@ const say=t=>$('msg').textContent=t;
 function btn(t,fn,cls){const b=el('button',t,cls);b.onclick=()=>fn(b);return b}
 function render(){
  const q=$('q').value.toLowerCase();
- const shown=list.filter(r=>[r.name,r.phone,r.project].join(' ').toLowerCase().includes(q));
+ const shown=list.filter(r=>[r.name,r.phone,r.clientEmail,r.project].join(' ').toLowerCase().includes(q));
  $('rows').replaceChildren(...shown.map(r=>{
   const tr=el('tr');
   [r.name,r.phone,r.project,r.date].forEach(v=>tr.append(el('td',v||'')));
+  if(r.clientEmail)tr.firstChild.append(el('div',r.clientEmail,'em'));
   const st=el('td');st.append(el('span',r.status||'','st '+({'Pending':'p','In progress':'i','Completed':'c'}[r.status]||'')));
   tr.append(el('td',money(r,r.amount),'n'),st);
   const a=el('td');a.append(btn('Invoice',()=>invoice(r)));
@@ -112,7 +115,7 @@ function open(r){
 function invoice(r){
  const s=$('sheet'),t=el('table'),line=(a,b,h)=>{const tr=el('tr');tr.append(el(h?'th':'td',a),el(h?'th':'td',b,'n'));t.append(tr)};
  line('Description','Amount',true);line(r.project||'',money(r,r.amount));line('Paid',money(r,r.paid));line('Balance due',money(r,bal(r)),true);
- s.replaceChildren(document.querySelector('.logo').cloneNode(),el('h1','Invoice'),el('p','Number: INV-'+r.id.slice(0,6).toUpperCase()+' | Date: '+(r.date||new Date().toISOString().slice(0,10))),el('h2',r.from||''),el('p','Bill to: '+(r.name||'')+(r.phone?', '+r.phone:'')),t,el('p','Thank you for your business.'));
+ s.replaceChildren(document.querySelector('.logo').cloneNode(),el('h1','Invoice'),el('p','Number: INV-'+r.id.slice(0,6).toUpperCase()+' | Date: '+(r.date||new Date().toISOString().slice(0,10))),el('h2',r.from||''),el('p','Bill to: '+(r.name||'')+(r.phone?', '+r.phone:'')+(r.clientEmail?', '+r.clientEmail:'')),t,el('p','Thank you for your business.'));
  $('book').hidden=true;$('inv').hidden=false;
 }
 $('back').onclick=()=>{$('inv').hidden=true;$('book').hidden=false};
@@ -126,7 +129,7 @@ f.onsubmit=async e=>{
  try{await col.doc(id).set(data);f.hidden=true;say('Client saved.')}catch(x){say('Could not save. Check that you have edit access, then try again.')}
 };
 $('csv').onclick=async()=>{
- const keys=['name','phone','project','date','cur','amount','paid','status'];
+ const keys=['name','phone','clientEmail','project','date','cur','amount','paid','status'];
  const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
  const data=[keys,...list.map(r=>keys.map(k=>r[k]))].map(a=>a.map(cell).join(',')).join('\n');
  const l=el('a');l.href=URL.createObjectURL(new Blob(['\ufeff'+data],{type:'text/csv'}));l.download='clients.csv';l.click();
