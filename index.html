@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nova Sphere Client Book</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f6f5;--card:#fff;--ink:#14231f;--mute:#586b65;--line:#cbd8d3;--acc:#0b6b50;--on:#fff;--bad:#a32d2d;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101816;--card:#17221f;--ink:#e6efec;--mute:#9db0aa;--line:#31443e;--acc:#5fcfa8;--on:#08231a;--bad:#ff9b9b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101816;--card:#17221f;--ink:#e6efec;--mute:#9db0aa;--line:#31443e;--acc:#5fcfa8;--on:#08231a;--bad:#ff9b9b;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "IBM Plex Sans",system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:16px}
+h1{font-size:1.6rem;margin:0}h2{font-size:1.1rem;margin:0 0 12px}
+[hidden]{display:none!important}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:4px;padding:8px 10px}
+button{cursor:pointer}
+button.main{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:500}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+#q{flex:1;min-width:180px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;background:var(--card);border:1px solid var(--line);padding:14px;margin:12px 0}
+label{display:grid;gap:3px;font-size:.85rem;color:var(--mute)}
+.wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;white-space:nowrap}
+th{font-weight:500;color:var(--mute);font-size:.85rem}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+td button{padding:3px 8px;margin-right:4px}
+.del{color:var(--bad)}
+#msg{color:var(--mute)}
+#inv .sheet{background:var(--card);border:1px solid var(--line);border-top:6px solid var(--acc);padding:24px;max-width:720px}
+#inv table{margin:18px 0}#inv td,#inv th{white-space:normal}
+@media print{:root{--card:#fff;--bg:#fff;--ink:#000;--mute:#444;--line:#bbb}.noprint{display:none!important}#inv .sheet{border-left:0;border-right:0;border-bottom:0}}
+</style>
+</head>
+<body>
+<main>
+<form id="login"><h2>Nova Sphere login</h2><label>Email<input name="email" type="email" required></label><label>Password<input name="pw" type="password" required></label><div class="row"><button class="main">Log in</button><span id="err" role="alert"></span></div></form>
+<div id="book" hidden>
+<h1>Nova Sphere Client Book</h1>
+<p id="msg">Loading records…</p>
+<div class="row">
+<input id="q" placeholder="Search name, number or project" aria-label="Search">
+<button class="main" id="add" hidden>Add client</button>
+<button id="csv">Download CSV</button><button id="out">Log out</button>
+</div>
+<form id="f" hidden>
+<label>Client name<input name="name" required></label>
+<label>Phone number<input name="phone" type="tel"></label>
+<label>Project<input name="project" required></label>
+<label>Date<input name="date" type="date"></label>
+<label>Total amount<input name="amount" type="number" min="0" step="any"></label>
+<label>Amount paid<input name="paid" type="number" min="0" step="any"></label>
+<label>Currency<select name="cur"><option>PKR</option><option>USD</option><option>GBP</option><option>AED</option></select></label>
+<label>Status<select name="status"><option>Pending</option><option>In progress</option><option>Completed</option></select></label>
+<label>Invoice from<input name="from" value="Nova Sphere"></label>
+<div class="row"><button class="main">Save client</button><button type="button" id="cancel">Cancel</button></div>
+</form>
+<div class="wrap"><table><thead><tr><th>Name</th><th>Number</th><th>Project</th><th>Date</th><th class="n">Total</th><th class="n">Balance</th><th>Status</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div>
+</div>
+<div id="inv" hidden>
+<div class="row noprint"><button id="back">Back to clients</button><button class="main" onclick="print()">Print or save PDF</button></div>
+<div class="sheet" id="sheet"></div>
+</div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+// STEP 1: paste your Firebase config here
+const CONFIG={apiKey:"AIzaSyDLuAczypOnu8sXxYg2x2u1ia8H5H-Jl-E",authDomain:"novasphere-clients.firebaseapp.com",projectId:"novasphere-clients",appId:"1:235613826254:web:293ab9dce38dc3a336f49f"};
+// STEP 2: emails that can EDIT (small letters)
+const EDITORS=["novasphere40507@gmail.com"];
+</script>
+<script>
+const $=id=>document.getElementById(id),f=$('f');
+let list=[],col=null,canEdit=false,editId=null;
+const el=(t,text,cls)=>{const e=document.createElement(t);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+const money=(r,v)=>(r.cur||'PKR')+' '+(Number(v)||0).toLocaleString('en');
+const bal=r=>(Number(r.amount)||0)-(Number(r.paid)||0);
+const say=t=>$('msg').textContent=t;
+function btn(t,fn,cls){const b=el('button',t,cls);b.onclick=()=>fn(b);return b}
+function render(){
+ const q=$('q').value.toLowerCase();
+ const shown=list.filter(r=>[r.name,r.phone,r.project].join(' ').toLowerCase().includes(q));
+ $('rows').replaceChildren(...shown.map(r=>{
+  const tr=el('tr');
+  [r.name,r.phone,r.project,r.date].forEach(v=>tr.append(el('td',v||'')));
+  tr.append(el('td',money(r,r.amount),'n'),el('td',money(r,bal(r)),'n'),el('td',r.status||''));
+  const a=el('td');a.append(btn('Invoice',()=>invoice(r)));
+  if(canEdit)a.append(btn('Edit',()=>open(r)),btn('Delete',async b=>{
+   if(b.textContent==='Delete'){b.textContent='Confirm delete';return}
+   try{await col.doc(r.id).delete()}catch(e){say('Could not delete. Check that you have edit access.')}
+  },'del'));
+  tr.append(a);return tr;
+ }));
+ if(!shown.length){const td=el('td',list.length?'No client matches your search.':'No clients yet.'+(canEdit?' Press “Add client” to save the first one.':''));td.colSpan=8;const tr=el('tr');tr.append(td);$('rows').append(tr)}
+}
+function open(r){
+ editId=r?r.id:null;f.reset();
+ if(r)for(const e of f.elements)if(e.name&&r[e.name]!=null)e.value=r[e.name];
+ f.hidden=false;f.elements.name.focus();
+}
+function invoice(r){
+ const s=$('sheet'),t=el('table'),line=(a,b,h)=>{const tr=el('tr');tr.append(el(h?'th':'td',a),el(h?'th':'td',b,'n'));t.append(tr)};
+ line('Description','Amount',true);line(r.project||'',money(r,r.amount));line('Paid',money(r,r.paid));line('Balance due',money(r,bal(r)),true);
+ s.replaceChildren(el('h1','Invoice'),el('p','Number: INV-'+r.id.slice(0,6).toUpperCase()+' | Date: '+(r.date||new Date().toISOString().slice(0,10))),el('h2',r.from||''),el('p','Bill to: '+(r.name||'')+(r.phone?', '+r.phone:'')),t,el('p','Thank you for your business.'));
+ $('book').hidden=true;$('inv').hidden=false;
+}
+$('back').onclick=()=>{$('inv').hidden=true;$('book').hidden=false};
+$('add').onclick=()=>open();
+$('cancel').onclick=()=>f.hidden=true;
+$('q').oninput=render;
+f.onsubmit=async e=>{
+ e.preventDefault();
+ const data=Object.fromEntries(new FormData(f));
+ const id=editId||Date.now().toString(36).split('').reverse().join('')+Math.random().toString(36).slice(2,6);
+ try{await col.doc(id).set(data);f.hidden=true;say('Client saved.')}catch(x){say('Could not save. Check that you have edit access, then try again.')}
+};
+$('csv').onclick=async()=>{
+ const keys=['name','phone','project','date','cur','amount','paid','status'];
+ const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+ const data=[keys,...list.map(r=>keys.map(k=>r[k]))].map(a=>a.map(cell).join(',')).join('\n');
+ const l=el('a');l.href=URL.createObjectURL(new Blob(['\ufeff'+data],{type:'text/csv'}));l.download='clients.csv';l.click();
+};
+if(!window.firebase||CONFIG.apiKey.startsWith('PASTE')){$('err').textContent='Setup incomplete: paste your Firebase config into this file.'}
+else{
+ firebase.initializeApp(CONFIG);
+ const auth=firebase.auth();let stop=null;
+ $('login').onsubmit=async e=>{e.preventDefault();$('err').textContent='';
+  try{await auth.signInWithEmailAndPassword(e.target.email.value,e.target.pw.value);e.target.reset()}catch(x){$('err').textContent='Login failed. Check your email and password.'}};
+ $('out').onclick=()=>auth.signOut();
+ auth.onAuthStateChanged(u=>{
+  if(stop)stop();stop=null;list=[];$('rows').replaceChildren();f.hidden=true;$('inv').hidden=true;
+  $('login').hidden=!!u;$('book').hidden=!u;if(!u)return;
+  canEdit=EDITORS.includes(u.email.toLowerCase());$('add').hidden=!canEdit;
+  col=firebase.firestore().collection('records');say('Loading records…');
+  stop=col.onSnapshot(s=>{
+   list=s.docs.map(x=>({...x.data(),id:x.id})).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+   say(canEdit?'You can add and edit records.':'View only.');render();
+  },()=>say('This account is not allowed to see records. Ask the admin.'));
+ });
+}
+</script>
+</body>
+</html>
