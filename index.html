@@ -34,6 +34,7 @@ td button{padding:3px 8px;margin-right:4px}
 #inv .sheet{background:var(--card);border:1px solid var(--line);border-top:6px solid var(--acc);padding:24px;max-width:720px}
 #inv table{margin:18px 0}#inv td,#inv th{white-space:normal}
 @media print{:root{--card:#fff;--bg:#fff;--ink:#000;--mute:#444;--line:#bbb}.noprint{display:none!important}#inv .sheet{border-left:0;border-right:0;border-bottom:0}}
+.st{padding:2px 10px;border-radius:99px;font-weight:500}.st.p{background:#ffe6a8;color:#5c3d00}.st.i{background:#cfe3ff;color:#0b3d80}.st.c{background:#c9efd6;color:#0d5a2b}
 </style>
 </head>
 <body>
@@ -59,7 +60,7 @@ td button{padding:3px 8px;margin-right:4px}
 <label>Invoice from<input name="from" value="Nova Sphere"></label>
 <div class="row"><button class="main">Save client</button><button type="button" id="cancel">Cancel</button></div>
 </form>
-<div class="wrap"><table><thead><tr><th>Name</th><th>Number</th><th>Project</th><th>Date</th><th class="n">Total</th><th class="n">Balance</th><th>Status</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="wrap"><table><thead><tr><th>Name</th><th>Number</th><th>Project</th><th>Date</th><th class="n">Total</th><th>Status</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div>
 </div>
 <div id="inv" hidden>
 <div class="row noprint"><button id="back">Back to clients</button><button class="main" onclick="print()">Print or save PDF</button></div>
@@ -89,7 +90,8 @@ function render(){
  $('rows').replaceChildren(...shown.map(r=>{
   const tr=el('tr');
   [r.name,r.phone,r.project,r.date].forEach(v=>tr.append(el('td',v||'')));
-  tr.append(el('td',money(r,r.amount),'n'),el('td',money(r,bal(r)),'n'),el('td',r.status||''));
+  const st=el('td');st.append(el('span',r.status||'','st '+({'Pending':'p','In progress':'i','Completed':'c'}[r.status]||'')));
+  tr.append(el('td',money(r,r.amount),'n'),st);
   const a=el('td');a.append(btn('Invoice',()=>invoice(r)));
   if(canEdit)a.append(btn('Edit',()=>open(r)),btn('Delete',async b=>{
    if(b.textContent==='Delete'){b.textContent='Confirm delete';return}
@@ -97,7 +99,7 @@ function render(){
   },'del'));
   tr.append(a);return tr;
  }));
- if(!shown.length){const td=el('td',list.length?'No client matches your search.':'No clients yet.'+(canEdit?' Press “Add client” to save the first one.':''));td.colSpan=8;const tr=el('tr');tr.append(td);$('rows').append(tr)}
+ if(!shown.length){const td=el('td',list.length?'No client matches your search.':'No clients yet.'+(canEdit?' Press “Add client” to save the first one.':''));td.colSpan=7;const tr=el('tr');tr.append(td);$('rows').append(tr)}
 }
 function open(r){
  editId=r?r.id:null;f.reset();
